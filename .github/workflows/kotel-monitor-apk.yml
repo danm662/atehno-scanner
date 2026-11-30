@@ -1,0 +1,43 @@
+name: Kotel Monitor APK
+
+on:
+  push:
+    paths:
+      - "temp-alert-app/**"
+      - ".github/workflows/kotel-monitor-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: temp-alert-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Build APK
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk KotelMonitor.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KotelMonitor-apk
+          path: temp-alert-app/KotelMonitor.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kotel-monitor-v${{ github.run_number }}
+          name: Котёл Монитор v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: temp-alert-app/KotelMonitor.apk
+          body: APK для Android 8+. Скачайте KotelMonitor.apk на телефон и установите.

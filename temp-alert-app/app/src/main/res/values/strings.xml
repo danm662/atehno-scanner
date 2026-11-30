@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Котёл Монитор</string>
+    <string name="help">Где взять ключи: iot.tuya.com → Cloud → Create Cloud Project (Smart Home, тот же регион, что и аккаунт Smart Life) → вкладка Overview: Access ID и Access Secret. Затем Devices → Link App Account → отсканируйте QR в Smart Life (Я → значок сканера). Device ID — в списке устройств проекта или в Smart Life: Котёл → ✎ → Информация об устройстве → «Виртуальный ID». Нажмите «Проверить» — код датчика и scale подставятся сами.</string>
+</resources>

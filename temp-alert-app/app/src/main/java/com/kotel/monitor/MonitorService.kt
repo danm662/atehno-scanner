@@ -1,0 +1,129 @@
+package com.kotel.monitor
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Foreground service that polls the Tuya cloud and raises notifications. */
+class MonitorService : Service() {
+    private lateinit var settings: Settings
+    private lateinit var thread: HandlerThread
+    private lateinit var handler: Handler
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var client: TuyaClient? = null
+    private val logic = AlertLogic()
+    private var failures = 0
+    private var cloudAlerted = false
+
+    private val poll = object : Runnable {
+        override fun run() {
+            check()
+            handler.postDelayed(this, settings.intervalSeconds.coerceAtLeast(15) * 1000L)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = Settings(this)
+        Notifications.createChannels(this)
+        thread = HandlerThread("kotel-monitor").also { it.start() }
+        handler = Handler(thread.looper)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            settings.monitoring = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        ServiceCompat.startForeground(
+            this, Notifications.ID_ONGOING,
+            Notifications.ongoing(this, "Запуск…"),
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
+        )
+        if (wakeLock == null) {
+            wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kotel:monitor")
+                .also { it.acquire() }
+        }
+        // (Re)start polling with fresh settings.
+        client = null
+        logic.reset()
+        failures = 0
+        cloudAlerted = false
+        handler.removeCallbacks(poll)
+        handler.post(poll)
+        return START_STICKY
+    }
+
+    private fun check() {
+        val now = System.currentTimeMillis()
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
+        try {
+            val c = client ?: settings.client().also { client = it }
+            val snap = c.getDevice(settings.deviceId)
+            val temp = settings.temperatureOf(snap)
+
+            settings.lastTemp = temp?.toFloat() ?: Float.NaN
+            settings.lastOnline = snap.online
+            settings.lastUpdate = now
+            settings.lastError = ""
+            failures = 0
+            if (cloudAlerted) {
+                cloudAlerted = false
+                Notifications.cloudRestored(this)
+            }
+
+            logic.update(settings.alertConfig(), temp, snap.online, now)
+                .forEach { Notifications.showEvent(this, settings, it) }
+
+            val state = if (snap.online) Notifications.fmt(temp) else "не в сети (${Notifications.fmt(temp)})"
+            Notifications.updateOngoing(this, "$state · $time")
+        } catch (e: Exception) {
+            failures++
+            val msg = e.message ?: e.javaClass.simpleName
+            settings.lastError = msg
+            val limit = settings.cloudFailAlertAfter
+            if (limit > 0 && failures >= limit && !cloudAlerted) {
+                cloudAlerted = true
+                Notifications.cloudFailure(this, msg)
+            }
+            Notifications.updateOngoing(this, "Ошибка: $msg · $time")
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(poll)
+        thread.quitSafely()
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val ACTION_STOP = "stop"
+
+        fun start(ctx: Context) {
+            Settings(ctx).monitoring = true
+            ContextCompat.startForegroundService(ctx, Intent(ctx, MonitorService::class.java))
+        }
+
+        fun stop(ctx: Context) {
+            Settings(ctx).monitoring = false
+            ctx.stopService(Intent(ctx, MonitorService::class.java))
+        }
+    }
+}
