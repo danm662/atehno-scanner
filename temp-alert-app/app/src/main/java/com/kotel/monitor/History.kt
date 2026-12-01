@@ -4,8 +4,8 @@ import android.content.Context
 import java.io.File
 
 /** Temperature history kept in a small CSV file (last 48 hours). */
-class History(context: Context) {
-    private val file = File(context.applicationContext.filesDir, "history.csv")
+class History(context: Context, name: String = "history.csv") {
+    private val file = File(context.applicationContext.filesDir, name)
 
     data class Point(val time: Long, val temp: Double)
 
@@ -30,7 +30,12 @@ class History(context: Context) {
         }
     }
 
+    /** Average value since [since], or null without data. */
+    fun average(since: Long): Double? = load(since).map { it.temp }.takeIf { it.isNotEmpty() }?.average()
+
     companion object {
         const val KEEP_MS = 48 * 3600_000L
+
+        fun outdoor(context: Context) = History(context, "outdoor.csv")
     }
 }

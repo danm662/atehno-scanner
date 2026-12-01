@@ -170,6 +170,57 @@
             <EditText android:id="@+id/etLowStock" style="@style/Number" android:inputType="numberDecimal" />
         </LinearLayout>
 
+        <!-- Weather -->
+        <TextView style="@style/Section" android:text="Погода" />
+
+        <LinearLayout style="@style/Row">
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Field"
+                android:layout_width="0dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:hint="Город или село">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etCity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCity"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Найти" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvCity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:alpha="0.7"
+            android:text="Температура на улице нужна для честного сравнения топлива (в мороз мешок горит быстрее)."
+            android:textSize="13sp" />
+
+        <!-- Maintenance -->
+        <TextView style="@style/Section" android:text="Обслуживание" />
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Выгребать золу каждые, мешков (0 — выкл)" />
+            <EditText android:id="@+id/etAsh" style="@style/Number" android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Чистить котёл/дымоход каждые, мешков" />
+            <EditText android:id="@+id/etCleanUnits" style="@style/Number" android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="…или каждые, дней (0 — выкл)" />
+            <EditText android:id="@+id/etCleanDays" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
         <!-- Report -->
         <TextView style="@style/Section" android:text="Утренний отчёт" />
 

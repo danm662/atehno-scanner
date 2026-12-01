@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Котёл Монитор</string>
     <string name="help">Где взять ключи: platform.tuya.com → Cloud → Project Management → Create Cloud Project (Smart Home, Central Europe) → вкладка Overview: Access ID и Access Secret. Затем Devices → Link App Account → отсканируйте QR в приложении Tuya Smart или Smart Life (Я → значок сканера). Device ID — в списке устройств проекта. Нажмите «Проверить подключение» — код датчика и scale подставятся сами.</string>
+    <string name="widget_big_desc">Температура, топливо и кнопки «Был у котла» / «Сгорел мешок»</string>
 </resources>

@@ -117,6 +117,8 @@ class MonitorService : Service() {
             }
             if (temp != null && snap.online) checkRefuel(now, temp)
             checkReport(now)
+            checkMaintenance(this, settings, now)
+            updateOutdoor(now)
             KotelWidget.updateAll(this)
 
             val state = if (snap.online) Notifications.fmt(temp) else "не в сети (${Notifications.fmt(temp)})"
@@ -171,6 +173,18 @@ class MonitorService : Service() {
         }
     }
 
+    /** Outdoor temperature every 30 minutes (for the weather-adjusted fuel comparison). */
+    private fun updateOutdoor(now: Long) {
+        if (!settings.hasLocation() || now - settings.lastOutdoorAt < 30 * 60_000L) return
+        settings.lastOutdoorAt = now // don't retry every poll on failure
+        try {
+            val t = Weather.currentTemp(settings.lat, settings.lon)
+            settings.lastOutdoor = t.toFloat()
+            History.outdoor(this).add(now, t)
+        } catch (_: Exception) {
+        }
+    }
+
     /** Morning summary of the last 24 hours, once a day after the chosen hour. */
     private fun checkReport(now: Long) {
         if (!settings.reportEnabled) return
@@ -215,6 +229,18 @@ class MonitorService : Service() {
         fun stop(ctx: Context) {
             Settings(ctx).monitoring = false
             ctx.stopService(Intent(ctx, MonitorService::class.java))
+        }
+    }
+}
+
+/** Reminds about ash / cleaning once per cycle when due. */
+fun checkMaintenance(ctx: android.content.Context, s: Settings, now: Long) {
+    val book = s.fuel()
+    for (task in s.maintTasks()) {
+        val st = Maintenance.status(task, book, now)
+        if (st.due && !s.maintNotified(task)) {
+            s.setMaintNotified(task)
+            Notifications.maintenance(ctx, st)
         }
     }
 }

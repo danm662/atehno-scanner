@@ -24,6 +24,8 @@ object Notifications {
     private const val ID_REFUEL = 400
     private const val ID_REPORT = 500
     private const val ID_STOCK = 600
+    private const val ID_MAINT = 700
+    private const val ID_WIDGET = 800
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -165,6 +167,13 @@ object Notifications {
         val text = daysLeft?.let { "Хватит ${FuelUi.days(it)} — пора покупать" } ?: "Пора покупать"
         alert(ctx, ID_STOCK, title, text)
     }
+
+    fun maintenance(ctx: Context, st: MaintStatus) {
+        alert(ctx, ID_MAINT + st.task.id.hashCode() % 10, "${st.task.emoji} Пора: ${st.task.title.lowercase()}", st.describe())
+    }
+
+    /** Result of an action started from the widget. */
+    fun widgetResult(ctx: Context, title: String, text: String) = info(ctx, ID_WIDGET, title, text)
 
     fun report(ctx: Context, text: String) {
         notify(

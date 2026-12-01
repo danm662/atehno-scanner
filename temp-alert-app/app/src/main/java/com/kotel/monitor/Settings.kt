@@ -174,6 +174,61 @@ class Settings(context: Context) {
     fun fuel(): FuelBook = FuelBook.fromJson(fuelJson)
     fun saveFuel(book: FuelBook) { fuelJson = book.toJson() }
 
+    // Weather.
+    var city: String
+        get() = p.getString("city", "")!!
+        set(v) = p.edit().putString("city", v).apply()
+    var lat: Double
+        get() = p.getFloat("lat", Float.NaN).toDouble()
+        set(v) = p.edit().putFloat("lat", v.toFloat()).apply()
+    var lon: Double
+        get() = p.getFloat("lon", Float.NaN).toDouble()
+        set(v) = p.edit().putFloat("lon", v.toFloat()).apply()
+    var lastOutdoor: Float
+        get() = p.getFloat("lastOutdoor", Float.NaN)
+        set(v) = p.edit().putFloat("lastOutdoor", v).apply()
+    var lastOutdoorAt: Long
+        get() = p.getLong("lastOutdoorAt", 0)
+        set(v) = p.edit().putLong("lastOutdoorAt", v).apply()
+
+    fun hasLocation() = !lat.isNaN() && !lon.isNaN()
+
+    // Maintenance.
+    var ashEveryUnits: Double
+        get() = p.getFloat("ashEveryUnits", 5f).toDouble()
+        set(v) = p.edit().putFloat("ashEveryUnits", v.toFloat()).apply()
+    var cleanEveryUnits: Double
+        get() = p.getFloat("cleanEveryUnits", 30f).toDouble()
+        set(v) = p.edit().putFloat("cleanEveryUnits", v.toFloat()).apply()
+    var cleanEveryDays: Int
+        get() = p.getInt("cleanEveryDays", 14)
+        set(v) = p.edit().putInt("cleanEveryDays", v).apply()
+
+    private fun lastDone(id: String): Long {
+        val v = p.getLong("maint_${id}_last", 0)
+        if (v != 0L) return v
+        val now = System.currentTimeMillis()
+        p.edit().putLong("maint_${id}_last", now).apply() // start counting from first use
+        return now
+    }
+
+    fun maintTasks(): List<MaintTask> = listOf(
+        MaintTask("ash", "Выгрести золу", "🧹", ashEveryUnits, 0, lastDone("ash")),
+        MaintTask("clean", "Почистить котёл и дымоход", "🧽", cleanEveryUnits, cleanEveryDays, lastDone("clean")),
+    ).filter { it.everyUnits > 0 || it.everyDays > 0 }
+
+    fun markDone(id: String, now: Long = System.currentTimeMillis()) =
+        p.edit().putLong("maint_${id}_last", now).apply()
+
+    /** Notify once per cycle: remembers the cycle (lastDoneAt) we already notified for. */
+    fun maintNotified(task: MaintTask) = p.getLong("maint_${task.id}_notified", -1) == task.lastDoneAt
+    fun setMaintNotified(task: MaintTask) = p.edit().putLong("maint_${task.id}_notified", task.lastDoneAt).apply()
+
+    /** Season budget in lei; 0 = not set. */
+    var budget: Double
+        get() = p.getFloat("budget", 0f).toDouble()
+        set(v) = p.edit().putFloat("budget", v.toFloat()).apply()
+
     var monitoring: Boolean
         get() = p.getBoolean("monitoring", false)
         set(v) = p.edit().putBoolean("monitoring", v).apply()

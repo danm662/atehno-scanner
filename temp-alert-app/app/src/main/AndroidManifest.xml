@@ -35,14 +35,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".FuelActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".JournalActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".AlarmActivity"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -58,7 +50,8 @@
 
         <receiver
             android:name=".KotelWidget"
-            android:exported="false">
+            android:exported="false"
+            android:label="Котёл — маленький">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -66,6 +59,22 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".KotelWidgetBig"
+            android:exported="false"
+            android:label="Котёл — большой">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_big_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetActionReceiver"
+            android:exported="false" />
 
         <service
             android:name=".MonitorService"

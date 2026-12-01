@@ -64,6 +64,11 @@ class SettingsActivity : AppCompatActivity() {
     private val swReport by lazy { findViewById<CompoundButton>(R.id.swReport) }
     private val etReportHour by lazy { findViewById<EditText>(R.id.etReportHour) }
     private val etLowStock by lazy { findViewById<EditText>(R.id.etLowStock) }
+    private val etCity by lazy { findViewById<EditText>(R.id.etCity) }
+    private val tvCity by lazy { findViewById<TextView>(R.id.tvCity) }
+    private val etAsh by lazy { findViewById<EditText>(R.id.etAsh) }
+    private val etCleanUnits by lazy { findViewById<EditText>(R.id.etCleanUnits) }
+    private val etCleanDays by lazy { findViewById<EditText>(R.id.etCleanDays) }
 
     private val pickRingtone = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
@@ -109,6 +114,7 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
         findViewById<Button>(R.id.btnFullScreen).setOnClickListener { requestFullScreen() }
+        findViewById<Button>(R.id.btnCity).setOnClickListener { findCity() }
     }
 
     override fun onResume() {
@@ -157,6 +163,12 @@ class SettingsActivity : AppCompatActivity() {
         swReport.isChecked = s.reportEnabled
         etReportHour.setText(s.reportHour.toString())
         etLowStock.setText(num(s.lowStockUnits))
+        etCity.setText(s.city)
+        if (s.hasLocation()) tvCity.text = "📍 ${s.city}" + (s.lastOutdoor.takeUnless { it.isNaN() }
+            ?.let { String.format(java.util.Locale.US, " · сейчас %+.0f°", it) } ?: "")
+        etAsh.setText(num(s.ashEveryUnits))
+        etCleanUnits.setText(num(s.cleanEveryUnits))
+        etCleanDays.setText(s.cleanEveryDays.toString())
         renderRingtone()
     }
 
@@ -228,6 +240,9 @@ class SettingsActivity : AppCompatActivity() {
         s.reportEnabled = swReport.isChecked
         s.reportHour = reportHour.coerceIn(0, 23)
         etLowStock.dbl()?.let { s.lowStockUnits = it.coerceAtLeast(0.0) }
+        etAsh.dbl()?.let { s.ashEveryUnits = it.coerceAtLeast(0.0) }
+        etCleanUnits.dbl()?.let { s.cleanEveryUnits = it.coerceAtLeast(0.0) }
+        etCleanDays.text.toString().trim().toIntOrNull()?.let { s.cleanEveryDays = it.coerceAtLeast(0) }
         return true
     }
 
@@ -275,6 +290,30 @@ class SettingsActivity : AppCompatActivity() {
                 tvTestResult.text = text
                 btnTest.isEnabled = true
             }
+        }
+    }
+
+    private fun findCity() {
+        val q = etCity.text.toString().trim()
+        if (q.isEmpty()) return
+        tvCity.text = "Ищу…"
+        thread {
+            val msg = try {
+                val place = Weather.geocode(q)
+                if (place == null) "Не нашёл «$q». Попробуйте по-другому, например «Chisinau»" else {
+                    val t = Weather.currentTemp(place.lat, place.lon)
+                    s.city = place.name
+                    s.lat = place.lat
+                    s.lon = place.lon
+                    s.lastOutdoor = t.toFloat()
+                    s.lastOutdoorAt = System.currentTimeMillis()
+                    History.outdoor(this).add(System.currentTimeMillis(), t)
+                    String.format(java.util.Locale.US, "📍 %s · сейчас %+.0f°", place.name, t)
+                }
+            } catch (e: Exception) {
+                "Ошибка: ${e.message}"
+            }
+            ui.post { tvCity.text = msg }
         }
     }
 

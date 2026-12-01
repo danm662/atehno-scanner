@@ -6,7 +6,7 @@
     android:background="@drawable/bg_widget"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="10dp">
 
     <TextView
         android:id="@+id/wTemp"
@@ -14,13 +14,14 @@
         android:layout_height="wrap_content"
         android:text="—"
         android:textColor="#34C77B"
-        android:textSize="30sp"
+        android:textSize="32sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/wState"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:maxLines="1"
         android:text="Котёл"
         android:textColor="#9AA3B2"
         android:textSize="12sp" />

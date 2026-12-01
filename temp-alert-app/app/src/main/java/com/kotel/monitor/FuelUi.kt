@@ -1,6 +1,7 @@
 package com.kotel.monitor
 
 import android.app.Activity
+import android.content.Context
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -82,15 +83,23 @@ object FuelUi {
             .show()
     }
 
-    private fun record(activity: Activity, s: Settings, p: Purchase, units: Double, onDone: () -> Unit) {
+    /** Records a burn without any UI (also used by the widget). Returns the burn and the updated book. */
+    fun recordBurn(ctx: Context, s: Settings, p: Purchase, units: Double): Pair<Burn, FuelBook> {
         val book = s.fuel()
-        val history = History(activity)
+        val history = History(ctx)
+        val outdoor = History.outdoor(ctx)
         val now = System.currentTimeMillis()
-        val burn = book.addBurn(now, p.id, units) { since ->
-            history.load(since).map { it.temp }.takeIf { it.isNotEmpty() }?.average()
-        }
+        val burn = book.addBurn(now, p.id, units, avgOutdoorSince = { outdoor.average(it) }) { history.average(it) }
         s.saveFuel(book)
+        checkMaintenance(ctx, s, now)
         val left = book.totalInStock()
+        if (left <= s.lowStockUnits) Notifications.lowStock(ctx, left, p.unitName, book.daysLeft(now))
+        KotelWidget.updateAll(ctx)
+        return burn to book
+    }
+
+    private fun record(activity: Activity, s: Settings, p: Purchase, units: Double, onDone: () -> Unit) {
+        val (burn, book) = recordBurn(activity, s, p, units)
         val msg = buildString {
             append("Записал. ")
             burn.minutes?.let { append("${units(units, p.unitName).replaceFirstChar { c -> c.uppercase() }} горел ${duration(it)}. ") }
@@ -100,7 +109,6 @@ object FuelUi {
         Snackbar.make(root, msg, Snackbar.LENGTH_LONG).setAction("Отменить") {
             val b = s.fuel(); b.undoLastBurn(); s.saveFuel(b); onDone()
         }.show()
-        if (left <= s.lowStockUnits) Notifications.lowStock(activity, left, p.unitName, book.daysLeft(now))
         onDone()
     }
 
@@ -111,6 +119,7 @@ object FuelUi {
         val v = LayoutInflater.from(activity).inflate(R.layout.dialog_purchase, null)
         val spType = v.findViewById<Spinner>(R.id.spType)
         val etName = v.findViewById<EditText>(R.id.etName)
+        val etSupplier = v.findViewById<android.widget.AutoCompleteTextView>(R.id.etSupplier)
         val etUnits = v.findViewById<EditText>(R.id.etUnits)
         val etUnitName = v.findViewById<EditText>(R.id.etUnitName)
         val etKg = v.findViewById<EditText>(R.id.etKg)
@@ -121,6 +130,10 @@ object FuelUi {
             activity, android.R.layout.simple_spinner_dropdown_item, types.map { "${it.emoji} ${it.title}" }
         )
         val book = s.fuel()
+        etSupplier.setAdapter(
+            ArrayAdapter(activity, android.R.layout.simple_list_item_1,
+                book.purchases.map { it.supplier.trim() }.filter { it.isNotEmpty() }.distinct())
+        )
 
         fun d(e: EditText) = e.text.toString().trim().replace(',', '.').toDoubleOrNull()
         fun updateTotal() {
@@ -141,6 +154,7 @@ object FuelUi {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
                 val last = book.purchases.filter { it.type == types[pos] }.maxByOrNull { it.id } ?: return
                 etName.setText(last.name)
+                etSupplier.setText(last.supplier, false)
                 etUnitName.setText(last.unitName)
                 etKg.setText(num(last.kgPerUnit))
                 etPrice.setText(num(last.pricePerUnit))
@@ -163,6 +177,7 @@ object FuelUi {
                 b.purchases += Purchase(
                     System.currentTimeMillis(), types[spType.selectedItemPosition], etName.text.toString().trim(),
                     u, etUnitName.text.toString().trim().ifEmpty { "мешок" }, d(etKg) ?: 0.0, price,
+                    etSupplier.text.toString().trim(),
                 )
                 s.saveFuel(b)
                 Toast.makeText(activity, "Покупка сохранена", Toast.LENGTH_SHORT).show()
