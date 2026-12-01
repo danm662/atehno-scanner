@@ -157,6 +157,18 @@
             android:text="Сработает раньше порога, если котёл начал резко греться."
             android:textSize="13sp" />
 
+        <TextView style="@style/Section" android:text="Кнопка «Я был у котла»" />
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Ждать роста, мин" />
+            <EditText android:id="@+id/etVisitWait" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Должна вырасти хотя бы на, °C" />
+            <EditText android:id="@+id/etVisitDelta" style="@style/Number" android:inputType="numberDecimal" />
+        </LinearLayout>
+
         <!-- Tuya -->
         <TextView style="@style/Section" android:text="Подключение к облаку Tuya" />
 

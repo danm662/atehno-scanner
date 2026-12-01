@@ -1,6 +1,6 @@
 package com.kotel.monitor
 
-enum class AlertKind { HIGH, LOW, OFFLINE, RISING }
+enum class AlertKind { HIGH, LOW, OFFLINE, RISING, NO_RISE }
 
 data class AlertConfig(
     val highEnabled: Boolean,

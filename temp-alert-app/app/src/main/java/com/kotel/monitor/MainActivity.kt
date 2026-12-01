@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.Button
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -41,6 +42,11 @@ class MainActivity : AppCompatActivity() {
     private val tvRelay by lazy { findViewById<TextView>(R.id.tvRelay) }
     private val btnRelay by lazy { findViewById<Button>(R.id.btnRelay) }
     private val btnToggle by lazy { findViewById<Button>(R.id.btnToggle) }
+    private val tvVisit by lazy { findViewById<TextView>(R.id.tvVisit) }
+    private val pbVisit by lazy { findViewById<ProgressBar>(R.id.pbVisit) }
+    private val btnVisit by lazy { findViewById<Button>(R.id.btnVisit) }
+    private val btnVisitCancel by lazy { findViewById<Button>(R.id.btnVisitCancel) }
+    private var visitBusy = false
 
     private val refresher = object : Runnable {
         override fun run() {
@@ -84,6 +90,11 @@ class MainActivity : AppCompatActivity() {
             renderChart()
         }
         btnRelay.setOnClickListener { confirmRelay() }
+        btnVisit.setOnClickListener { startVisit() }
+        btnVisitCancel.setOnClickListener {
+            s.cancelVisit()
+            render()
+        }
         findViewById<Button>(R.id.btnTestAlarm).setOnClickListener {
             askNotificationPermission()
             testAlarm(this, s)
@@ -158,6 +169,8 @@ class MainActivity : AppCompatActivity() {
         tvMax.text = day.maxOfOrNull { it.temp }?.let { String.format(Locale.US, "%.1f°", it) } ?: "—"
         renderChart(day)
 
+        renderVisit()
+
         tvRelay.text = when (s.lastRelay) {
             1 -> "Включено"
             0 -> "Выключено"
@@ -178,6 +191,80 @@ class MainActivity : AppCompatActivity() {
             if (s.lowEnabled) s.low else null,
             if (s.highEnabled) s.high else null,
         )
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderVisit() {
+        val start = s.visitTime
+        val now = System.currentTimeMillis()
+        val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
+        if (start != 0L) {
+            val base = s.visitTemp.toDouble()
+            val cur = s.lastTemp.takeUnless { it.isNaN() }?.toDouble()
+            val deadline = start + s.visitWaitMinutes * 60_000L
+            val diff = if (cur == null) "" else String.format(Locale.US, " (%+.1f°)", cur - base)
+            tvVisit.text = "👀 Слежу: было ${Notifications.fmt(base)}, сейчас ${Notifications.fmt(cur)}$diff\n" +
+                "Нужно +${Notifications.fmt(s.visitRiseDelta)} до ${hm.format(Date(deadline))}, иначе разбужу"
+            tvVisit.setTextColor(0xFFFFFFFF.toInt())
+            pbVisit.visibility = View.VISIBLE
+            pbVisit.progress = (((now - start).toDouble() / (deadline - start)) * 1000).toInt().coerceIn(0, 1000)
+            btnVisitCancel.visibility = View.VISIBLE
+            if (!visitBusy) btnVisit.text = "🪵 Был ещё раз"
+        } else {
+            pbVisit.visibility = View.GONE
+            btnVisitCancel.visibility = View.GONE
+            if (!visitBusy) btnVisit.text = "🪵 Я был у котла"
+            when (s.visitResult) {
+                "ROSE" -> {
+                    tvVisit.text = "✅ Котёл разгорается — всё хорошо"
+                    tvVisit.setTextColor(GaugeView.COLOR_OK)
+                }
+                "FAILED" -> {
+                    tvVisit.text = "🪵 Котёл не разгорелся после последнего визита"
+                    tvVisit.setTextColor(GaugeView.COLOR_HOT)
+                }
+                else -> {
+                    tvVisit.text = "Нажмите, когда подбросили дрова или запустили котёл — " +
+                        "приложение проследит, что он разгорается."
+                    tvVisit.setTextColor(0xFF9AA3B2.toInt())
+                }
+            }
+        }
+    }
+
+    /** Takes a fresh reading and starts watching that the temperature rises. */
+    private fun startVisit() {
+        if (!s.isConfigured()) {
+            toast("Сначала заполните подключение в настройках")
+            return
+        }
+        visitBusy = true
+        btnVisit.isEnabled = false
+        btnVisit.text = "Замеряю…"
+        thread {
+            val result = try {
+                val snap = s.client().getDevice(s.deviceId)
+                val t = s.temperatureOf(snap)
+                if (t == null) "Не удалось получить температуру" else {
+                    val now = System.currentTimeMillis()
+                    s.startVisit(now, t)
+                    s.lastTemp = t.toFloat()
+                    s.lastUpdate = now
+                    s.lastOnline = snap.online
+                    "Запомнил ${Notifications.fmt(t)}. Если за ${s.visitWaitMinutes} мин не вырастет — разбужу"
+                }
+            } catch (e: Exception) {
+                "Ошибка: ${e.message}"
+            }
+            ui.post {
+                visitBusy = false
+                btnVisit.isEnabled = true
+                // The check runs inside the monitoring service.
+                if (s.visitTime != 0L && !s.monitoring) MonitorService.start(this)
+                toast(result)
+                render()
+            }
+        }
     }
 
     private fun confirmRelay() {

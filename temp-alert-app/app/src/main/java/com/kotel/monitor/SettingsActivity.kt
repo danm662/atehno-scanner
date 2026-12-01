@@ -54,6 +54,8 @@ class SettingsActivity : AppCompatActivity() {
     private val tvRingtone by lazy { findViewById<TextView>(R.id.tvRingtone) }
     private val cbRise by lazy { findViewById<CheckBox>(R.id.cbRise) }
     private val etRise by lazy { findViewById<EditText>(R.id.etRise) }
+    private val etVisitWait by lazy { findViewById<EditText>(R.id.etVisitWait) }
+    private val etVisitDelta by lazy { findViewById<EditText>(R.id.etVisitDelta) }
 
     private val pickRingtone = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
@@ -137,6 +139,8 @@ class SettingsActivity : AppCompatActivity() {
         swVibrate.isChecked = s.alarmVibrate
         cbRise.isChecked = s.riseEnabled
         etRise.setText(num(s.riseDelta))
+        etVisitWait.setText(s.visitWaitMinutes.toString())
+        etVisitDelta.setText(num(s.visitRiseDelta))
         renderRingtone()
     }
 
@@ -157,11 +161,14 @@ class SettingsActivity : AppCompatActivity() {
         val low = etLow.dbl()
         val hyst = etHyst.dbl()
         val rise = etRise.dbl()
+        val visitWait = etVisitWait.text.toString().trim().toIntOrNull()
+        val visitDelta = etVisitDelta.dbl()
         val repeat = etRepeat.text.toString().trim().toIntOrNull()
         val interval = etInterval.text.toString().trim().toIntOrNull()
         val scale = etScale.text.toString().trim().toIntOrNull()
         val cloudFail = etCloudFail.text.toString().trim().toIntOrNull()
-        if (high == null || low == null || hyst == null || rise == null || repeat == null || interval == null ||
+        if (high == null || low == null || hyst == null || rise == null || visitWait == null || visitDelta == null ||
+            repeat == null || interval == null ||
             scale == null || cloudFail == null
         ) {
             if (!quiet) toast("Проверьте числа в настройках")
@@ -191,6 +198,8 @@ class SettingsActivity : AppCompatActivity() {
         s.alarmVibrate = swVibrate.isChecked
         s.riseEnabled = cbRise.isChecked
         s.riseDelta = rise.coerceAtLeast(0.5)
+        s.visitWaitMinutes = visitWait.coerceIn(5, 600)
+        s.visitRiseDelta = visitDelta.coerceAtLeast(0.5)
         return true
     }
 

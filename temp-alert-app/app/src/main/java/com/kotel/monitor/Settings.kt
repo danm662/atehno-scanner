@@ -92,6 +92,39 @@ class Settings(context: Context) {
         get() = p.getString("activeAlerts", "")!!
         set(v) = p.edit().putString("activeAlerts", v).apply()
 
+    // "Я был у котла" check.
+    var visitTime: Long
+        get() = p.getLong("visitTime", 0)
+        set(v) = p.edit().putLong("visitTime", v).apply()
+    var visitTemp: Float
+        get() = p.getFloat("visitTemp", Float.NaN)
+        set(v) = p.edit().putFloat("visitTemp", v).apply()
+    var visitMax: Float
+        get() = p.getFloat("visitMax", Float.NaN)
+        set(v) = p.edit().putFloat("visitMax", v).apply()
+    /** Result of the last finished check: "", "ROSE" or "FAILED". */
+    var visitResult: String
+        get() = p.getString("visitResult", "")!!
+        set(v) = p.edit().putString("visitResult", v).apply()
+    var visitWaitMinutes: Int
+        get() = p.getInt("visitWaitMinutes", 60)
+        set(v) = p.edit().putInt("visitWaitMinutes", v).apply()
+    var visitRiseDelta: Double
+        get() = p.getFloat("visitRiseDelta", 3f).toDouble()
+        set(v) = p.edit().putFloat("visitRiseDelta", v.toFloat()).apply()
+
+    fun startVisit(now: Long, temp: Double) {
+        visitTime = now
+        visitTemp = temp.toFloat()
+        visitMax = temp.toFloat()
+        visitResult = ""
+    }
+
+    fun cancelVisit() {
+        visitTime = 0
+        visitResult = ""
+    }
+
     var monitoring: Boolean
         get() = p.getBoolean("monitoring", false)
         set(v) = p.edit().putBoolean("monitoring", v).apply()

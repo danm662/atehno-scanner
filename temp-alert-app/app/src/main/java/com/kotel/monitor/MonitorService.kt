@@ -93,6 +93,7 @@ class MonitorService : Service() {
             logic.update(settings.alertConfig(), temp, snap.online, now)
                 .forEach { Notifications.showEvent(this, settings, it) }
             settings.lastRise = logic.lastRise?.toFloat() ?: Float.NaN
+            checkVisit(now, if (snap.online) temp else null)
             val active = logic.activeKinds()
             settings.activeAlerts = active.joinToString(",") { it.name }
             // Everything is back to normal: silence the alarm.
@@ -114,6 +115,31 @@ class MonitorService : Service() {
             }
             Notifications.updateOngoing(this, "Ошибка: $msg · $time")
             KotelWidget.updateAll(this)
+        }
+    }
+
+    /** Follows up a "Я был у котла" press: alarm if the temperature did not rise in time. */
+    private fun checkVisit(now: Long, temp: Double?) {
+        val start = settings.visitTime
+        if (start == 0L) return
+        val base = settings.visitTemp.toDouble()
+        if (base.isNaN()) { settings.cancelVisit(); return }
+        var max = settings.visitMax.toDouble().takeUnless { it.isNaN() } ?: base
+        if (temp != null && temp > max) {
+            max = temp
+            settings.visitMax = temp.toFloat()
+        }
+        when (VisitCheck.evaluate(start, base, max, now, settings.visitWaitMinutes, settings.visitRiseDelta)) {
+            VisitCheck.Result.PENDING -> {}
+            VisitCheck.Result.ROSE -> {
+                settings.visitTime = 0
+                settings.visitResult = "ROSE"
+            }
+            VisitCheck.Result.FAILED -> {
+                settings.visitTime = 0
+                settings.visitResult = "FAILED"
+                Notifications.showEvent(this, settings, AlertEvent.Raised(AlertKind.NO_RISE, temp, repeat = false))
+            }
         }
     }
 

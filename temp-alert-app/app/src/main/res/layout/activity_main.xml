@@ -91,6 +91,57 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Visit check -->
+        <com.google.android.material.card.MaterialCardView style="@style/Card">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Проверка после визита"
+                    android:textColor="#FFFFFF"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/tvVisit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Нажмите, когда подбросили дрова или запустили котёл — приложение проследит, что он разгорается."
+                    android:textColor="@color/text_dim" />
+                <ProgressBar
+                    android:id="@+id/pbVisit"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="8dp"
+                    android:layout_marginTop="10dp"
+                    android:max="1000"
+                    android:progressTint="@color/accent"
+                    android:visibility="gone" />
+                <LinearLayout style="@style/Row" android:layout_marginTop="10dp">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnVisit"
+                        android:layout_width="0dp"
+                        android:layout_height="56dp"
+                        android:layout_weight="1"
+                        android:text="🪵 Я был у котла"
+                        android:textSize="16sp"
+                        app:cornerRadius="28dp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnVisitCancel"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="56dp"
+                        android:layout_marginStart="8dp"
+                        android:text="Отменить"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Stats -->
         <LinearLayout style="@style/Row">
             <com.google.android.material.card.MaterialCardView style="@style/StatCard" android:layout_marginEnd="8dp">

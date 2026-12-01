@@ -88,6 +88,8 @@ object Notifications {
         AlertKind.OFFLINE -> "⚠️ Датчик котла не в сети" to "Устройство пропало из сети Tuya"
         AlertKind.RISING -> "📈 Температура быстро растёт: ${fmt(t)}" to
             "Рост на ${fmt(s.riseDelta)} и больше за 10 минут"
+        AlertKind.NO_RISE -> "🪵 Котёл не разгорелся: ${fmt(t)}" to
+            "За ${s.visitWaitMinutes} мин после визита температура не выросла на ${fmt(s.visitRiseDelta)}"
     }
 
     fun showEvent(ctx: Context, s: Settings, e: AlertEvent) {
@@ -106,7 +108,8 @@ object Notifications {
             is AlertEvent.Cleared -> {
                 NotificationManagerCompat.from(ctx).cancel(id)
                 val text = when (e.kind) {
-                    AlertKind.HIGH, AlertKind.LOW, AlertKind.RISING -> "Температура в норме: ${fmt(e.temperature)}"
+                    AlertKind.HIGH, AlertKind.LOW, AlertKind.RISING, AlertKind.NO_RISE ->
+                        "Температура в норме: ${fmt(e.temperature)}"
                     AlertKind.OFFLINE -> "Датчик снова в сети"
                 }
                 info(ctx, id + 50, "✅ Котёл", text)
