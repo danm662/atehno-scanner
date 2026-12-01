@@ -125,6 +125,35 @@ class Settings(context: Context) {
         visitResult = ""
     }
 
+    // "Пора подбросить дрова" forecast.
+    var refuelEnabled: Boolean
+        get() = p.getBoolean("refuelEnabled", true)
+        set(v) = p.edit().putBoolean("refuelEnabled", v).apply()
+    var refuelTemp: Double
+        get() = p.getFloat("refuelTemp", 45f).toDouble()
+        set(v) = p.edit().putFloat("refuelTemp", v.toFloat()).apply()
+    var refuelLeadMinutes: Int
+        get() = p.getInt("refuelLeadMinutes", 30)
+        set(v) = p.edit().putInt("refuelLeadMinutes", v).apply()
+    var refuelAlarm: Boolean
+        get() = p.getBoolean("refuelAlarm", false)
+        set(v) = p.edit().putBoolean("refuelAlarm", v).apply()
+
+    var voiceEnabled: Boolean
+        get() = p.getBoolean("voiceEnabled", true)
+        set(v) = p.edit().putBoolean("voiceEnabled", v).apply()
+
+    // Morning report.
+    var reportEnabled: Boolean
+        get() = p.getBoolean("reportEnabled", true)
+        set(v) = p.edit().putBoolean("reportEnabled", v).apply()
+    var reportHour: Int
+        get() = p.getInt("reportHour", 8)
+        set(v) = p.edit().putInt("reportHour", v).apply()
+    var lastReportDay: String
+        get() = p.getString("lastReportDay", "")!!
+        set(v) = p.edit().putString("lastReportDay", v).apply()
+
     var monitoring: Boolean
         get() = p.getBoolean("monitoring", false)
         set(v) = p.edit().putBoolean("monitoring", v).apply()

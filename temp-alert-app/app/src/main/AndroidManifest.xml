@@ -35,6 +35,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".JournalActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".AlarmActivity"
             android:excludeFromRecents="true"
             android:exported="false"

@@ -20,6 +20,13 @@ class ChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
     private var to = 0L
     private var low: Double? = null
     private var high: Double? = null
+    private var marks: List<Long> = emptyList()
+    private val markLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x99FFB020.toInt(); strokeWidth = 1.5f * resources.displayMetrics.density
+    }
+    private val markText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * resources.displayMetrics.density; textAlign = Paint.Align.CENTER
+    }
 
     private val d = resources.displayMetrics.density
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -36,8 +43,12 @@ class ChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         color = 0xFF7A8394.toInt(); textSize = 13 * d; textAlign = Paint.Align.CENTER
     }
 
-    fun setData(points: List<History.Point>, from: Long, to: Long, low: Double?, high: Double?) {
+    fun setData(
+        points: List<History.Point>, from: Long, to: Long, low: Double?, high: Double?,
+        marks: List<Long> = emptyList(),
+    ) {
         this.points = points; this.from = from; this.to = to; this.low = low; this.high = high
+        this.marks = marks.filter { it in from..to }
         invalidate()
     }
 
@@ -68,6 +79,13 @@ class ChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         }
         low?.let { if (it in minV..maxV) { dash.color = GaugeView.COLOR_COLD; c.drawLine(left, y(it), right, y(it), dash) } }
         high?.let { if (it in minV..maxV) { dash.color = GaugeView.COLOR_HOT; c.drawLine(left, y(it), right, y(it), dash) } }
+
+        // Visits ("Я был у котла") as vertical markers.
+        for (m in marks) {
+            val xx = x(m)
+            c.drawLine(xx, top + 14 * d, xx, bottom, markLine)
+            c.drawText("🪵", xx, top + 12 * d, markText)
+        }
 
         // Downsample to roughly one point per 2 px.
         val step = (points.size / ((right - left) / (2 * d))).toInt().coerceAtLeast(1)

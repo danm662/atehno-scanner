@@ -134,6 +134,51 @@
             android:layout_height="wrap_content"
             android:text="⏰ Проверить будильник" />
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Голос: говорить, что случилось" />
+
+        <!-- Refuel -->
+        <TextView style="@style/Section" android:text="Пора подбросить дрова" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swRefuel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Предупреждать по прогнозу остывания" />
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Подбрасывать при, °C" />
+            <EditText android:id="@+id/etRefuelTemp" style="@style/Number" android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Предупредить заранее, мин" />
+            <EditText android:id="@+id/etRefuelLead" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swRefuelAlarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Будить будильником (иначе обычное уведомление)" />
+
+        <!-- Report -->
+        <TextView style="@style/Section" android:text="Утренний отчёт" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swReport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Присылать сводку за сутки" />
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Во сколько, час (0–23)" />
+            <EditText android:id="@+id/etReportHour" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
         <!-- Rise -->
         <TextView style="@style/Section" android:text="Ранняя тревога" />
 

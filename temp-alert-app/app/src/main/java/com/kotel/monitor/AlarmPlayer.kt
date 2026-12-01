@@ -12,6 +12,9 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.os.Build
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 
 /** Loud looping alarm sound on the alarm stream (passes "Do not disturb"), plus vibration. */
 object AlarmPlayer {
@@ -21,6 +24,13 @@ object AlarmPlayer {
     private val handler = Handler(Looper.getMainLooper())
     private val autoStop = Runnable { appContext?.let { stop(it) } }
     private var appContext: Context? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var speech: String? = null
+    private val speakAgain = Runnable { speakNow() }
+
+    /** Pause between spoken announcements while the alarm rings. */
+    private const val SPEAK_EVERY_MS = 30_000L
 
     /** Maximum time one alarm rings; reminders ring again later if the problem persists. */
     private const val MAX_RING_MS = 15 * 60_000L
@@ -28,10 +38,15 @@ object AlarmPlayer {
     val isPlaying get() = player != null
 
     @Synchronized
-    fun start(context: Context, s: Settings) {
+    fun start(context: Context, s: Settings, spoken: String? = null) {
         val ctx = context.applicationContext
         appContext = ctx
-        if (player != null) return
+        speech = if (s.voiceEnabled) spoken?.let { toSpeech(it) } else null
+        if (player != null) {
+            // Already ringing: just announce the new reason.
+            handler.post { speakNow() }
+            return
+        }
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (s.alarmMaxVolume) {
             savedVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
@@ -80,11 +95,79 @@ object AlarmPlayer {
         }
         handler.removeCallbacks(autoStop)
         handler.postDelayed(autoStop, MAX_RING_MS)
+        if (speech != null) handler.post { initTts(ctx, attrs) }
+    }
+
+    private fun initTts(ctx: Context, attrs: AudioAttributes) {
+        if (tts != null) {
+            speakNow()
+            return
+        }
+        tts = TextToSpeech(ctx) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.setAudioAttributes(attrs)
+                val r = tts?.setLanguage(Locale("ru", "RU")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) = resumeAfterSpeech()
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) = resumeAfterSpeech()
+                })
+                handler.post { speakNow() }
+            }
+        }
+    }
+
+    private fun resumeAfterSpeech() {
+        handler.post {
+            if (player != null) {
+                try {
+                    player?.start()
+                } catch (_: Exception) {
+                }
+                handler.removeCallbacks(speakAgain)
+                handler.postDelayed(speakAgain, SPEAK_EVERY_MS)
+            }
+        }
+    }
+
+    /** Pauses the ringtone and says the reason out loud. */
+    private fun speakNow() {
+        val text = speech ?: return
+        val t = tts ?: return
+        if (!ttsReady || player == null) return
+        handler.removeCallbacks(speakAgain)
+        try {
+            player?.pause()
+        } catch (_: Exception) {
+        }
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alarm")
+    }
+
+    /** Makes the alert readable by text-to-speech: no emoji, whole degrees. */
+    fun toSpeech(text: String): String {
+        var t = text.replace(Regex("(\\d+)\\.(\\d)")) { m ->
+            Math.round(m.value.toDouble()).toString()
+        }
+        t = t.replace("°C", " градусов").replace("°", " градусов")
+        t = t.replace(Regex("[^\\p{L}\\p{N}\\s.,:!?+-]"), "").replace(Regex("\\s+"), " ").trim()
+        return "Внимание! $t"
     }
 
     @Synchronized
     fun stop(context: Context) {
         handler.removeCallbacks(autoStop)
+        handler.removeCallbacks(speakAgain)
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Exception) {
+        }
+        tts = null
+        ttsReady = false
+        speech = null
         player?.let {
             try {
                 it.stop()

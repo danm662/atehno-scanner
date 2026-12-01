@@ -24,6 +24,10 @@ class MonitorService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var client: TuyaClient? = null
     private val logic = AlertLogic()
+    private val refuel = RefuelLogic()
+    private lateinit var journal: Journal
+    /** True while the ringing alarm was caused by a threshold alert (and should stop when it clears). */
+    private var logicAlarm = false
     private var failures = 0
     private var cloudAlerted = false
 
@@ -38,6 +42,7 @@ class MonitorService : Service() {
         super.onCreate()
         settings = Settings(this)
         history = History(this)
+        journal = Journal(this)
         Notifications.createChannels(this)
         thread = HandlerThread("kotel-monitor").also { it.start() }
         handler = Handler(thread.looper)
@@ -90,16 +95,24 @@ class MonitorService : Service() {
             settings.relayCode(snap)?.let { settings.lastRelay = if (snap.status[it] == true) 1 else 0 }
             if (temp != null && snap.online) history.add(now, temp)
 
-            logic.update(settings.alertConfig(), temp, snap.online, now)
-                .forEach { Notifications.showEvent(this, settings, it) }
+            logic.update(settings.alertConfig(), temp, snap.online, now).forEach {
+                if (it is AlertEvent.Raised) {
+                    logicAlarm = true
+                    if (!it.repeat) journal.addEvent(now, it.kind)
+                }
+                Notifications.showEvent(this, settings, it)
+            }
             settings.lastRise = logic.lastRise?.toFloat() ?: Float.NaN
             checkVisit(now, if (snap.online) temp else null)
             val active = logic.activeKinds()
             settings.activeAlerts = active.joinToString(",") { it.name }
             // Everything is back to normal: silence the alarm.
-            if (active.isEmpty() && AlarmPlayer.isPlaying) {
-                android.os.Handler(mainLooper).post { AlarmPlayer.stop(this) }
+            if (active.isEmpty() && logicAlarm) {
+                logicAlarm = false
+                if (AlarmPlayer.isPlaying) android.os.Handler(mainLooper).post { AlarmPlayer.stop(this) }
             }
+            if (temp != null && snap.online) checkRefuel(now, temp)
+            checkReport(now)
             KotelWidget.updateAll(this)
 
             val state = if (snap.online) Notifications.fmt(temp) else "не в сети (${Notifications.fmt(temp)})"
@@ -138,9 +151,36 @@ class MonitorService : Service() {
             VisitCheck.Result.FAILED -> {
                 settings.visitTime = 0
                 settings.visitResult = "FAILED"
+                journal.addEvent(now, AlertKind.NO_RISE)
                 Notifications.showEvent(this, settings, AlertEvent.Raised(AlertKind.NO_RISE, temp, repeat = false))
             }
         }
+    }
+
+    /** "Пора подбросить дрова": warn once per burn when the cooling forecast reaches the target soon. */
+    private fun checkRefuel(now: Long, temp: Double) {
+        if (!settings.refuelEnabled) return
+        val pts = history.load(now - 25 * 60_000L)
+        val rate = Forecast.rate(pts.map { it.time }, pts.map { it.temp }, now)
+        if (refuel.update(temp, rate, settings.refuelTemp, settings.refuelLeadMinutes)) {
+            Notifications.refuel(this, settings, temp, Forecast.minutesTo(temp, settings.refuelTemp, rate))
+        }
+    }
+
+    /** Morning summary of the last 24 hours, once a day after the chosen hour. */
+    private fun checkReport(now: Long) {
+        if (!settings.reportEnabled) return
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        if (cal.get(java.util.Calendar.HOUR_OF_DAY) < settings.reportHour) return
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
+        if (settings.lastReportDay == day) return
+        val first = settings.lastReportDay.isEmpty()
+        settings.lastReportDay = day
+        if (first) return // just installed: no full day of data yet
+        val since = now - 24 * 3600_000L
+        val alerts = journal.events(since).groupingBy { it.kind }.eachCount()
+        val text = Report.build(history.load(since).map { it.temp }, journal.visits(since).size, alerts)
+        Notifications.report(this, text)
     }
 
     override fun onDestroy() {

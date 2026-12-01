@@ -26,6 +26,7 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
     private lateinit var s: Settings
     private lateinit var history: History
+    private lateinit var journal: Journal
     private val ui = Handler(Looper.getMainLooper())
     private var rangeHours = 6
     private var relayBusy = false
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         s = Settings(this)
         history = History(this)
+        journal = Journal(this)
         Notifications.createChannels(this)
         applyInsets(this, R.id.scroll, R.id.root)
 
@@ -91,6 +93,9 @@ class MainActivity : AppCompatActivity() {
         }
         btnRelay.setOnClickListener { confirmRelay() }
         btnVisit.setOnClickListener { startVisit() }
+        findViewById<View>(R.id.btnJournal).setOnClickListener {
+            startActivity(Intent(this, JournalActivity::class.java))
+        }
         btnVisitCancel.setOnClickListener {
             s.cancelVisit()
             render()
@@ -165,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         tvTrend.setTextColor(if (!rise.isNaN() && rise >= 3) GaugeView.COLOR_WARN else 0xFFFFFFFF.toInt())
 
         val day = history.load(System.currentTimeMillis() - 24 * 3600_000L)
+        renderForecast(day, t)
         tvMin.text = day.minOfOrNull { it.temp }?.let { String.format(Locale.US, "%.1f°", it) } ?: "—"
         tvMax.text = day.maxOfOrNull { it.temp }?.let { String.format(Locale.US, "%.1f°", it) } ?: "—"
         renderChart(day)
@@ -190,7 +196,38 @@ class MainActivity : AppCompatActivity() {
             data, from, now,
             if (s.lowEnabled) s.low else null,
             if (s.highEnabled) s.high else null,
+            journal.visits(from).map { it.time },
         )
+    }
+
+    /** "Остывает 0.3°/мин · до 45° ≈ 40 мин" under the gauge. */
+    @SuppressLint("SetTextI18n")
+    private fun renderForecast(day: List<History.Point>, t: Double?) {
+        val tvForecast = findViewById<TextView>(R.id.tvForecast)
+        val now = System.currentTimeMillis()
+        val pts = day.filter { it.time >= now - 25 * 60_000L }
+        val rate = Forecast.rate(pts.map { it.time }, pts.map { it.temp }, now)
+        if (!s.monitoring || t == null || rate == null) {
+            tvForecast.visibility = View.GONE
+            return
+        }
+        tvForecast.visibility = View.VISIBLE
+        val eta = Forecast.minutesTo(t, s.refuelTemp, rate)
+        tvForecast.text = when {
+            rate > RefuelLogic.MIN_COOLING -> String.format(Locale.US, "🔥 Греется +%.1f°/10 мин", rate * 10)
+            rate >= -RefuelLogic.MIN_COOLING -> "Температура стабильна"
+            eta != null -> {
+                val at = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now + (eta * 60_000).toLong()))
+                String.format(Locale.US, "📉 Остывает %.1f°/10 мин · до %.0f° ≈ %s (в %s)",
+                    -rate * 10, s.refuelTemp, minutesText(eta), at)
+            }
+            else -> String.format(Locale.US, "📉 Остывает %.1f°/10 мин · пора подбросить дрова", -rate * 10)
+        }
+    }
+
+    private fun minutesText(m: Double): String {
+        val total = m.toInt()
+        return if (total < 60) "$total мин" else "${total / 60} ч ${total % 60} мин"
     }
 
     @SuppressLint("SetTextI18n")
@@ -248,6 +285,7 @@ class MainActivity : AppCompatActivity() {
                 if (t == null) "Не удалось получить температуру" else {
                     val now = System.currentTimeMillis()
                     s.startVisit(now, t)
+                    journal.addVisit(now, t)
                     s.lastTemp = t.toFloat()
                     s.lastUpdate = now
                     s.lastOnline = snap.online

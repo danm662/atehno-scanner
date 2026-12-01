@@ -21,6 +21,8 @@ object Notifications {
     const val ID_ONGOING = 1
     private const val ID_CLOUD = 200
     private const val ID_ALARM = 300
+    private const val ID_REFUEL = 400
+    private const val ID_REPORT = 500
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -119,7 +121,7 @@ object Notifications {
 
     /** Full-screen alarm: rings until the user stops it. */
     fun alarm(ctx: Context, s: Settings, title: String, text: String) {
-        AlarmPlayer.start(ctx, s)
+        AlarmPlayer.start(ctx, s, "$title. $text")
         val full = Intent(ctx, AlarmActivity::class.java)
             .putExtra(AlarmActivity.EXTRA_TITLE, title)
             .putExtra(AlarmActivity.EXTRA_TEXT, text)
@@ -141,6 +143,32 @@ object Notifications {
                 .setContentIntent(fullPi)
                 .addAction(0, "Выключить", actionPi(ctx, AlarmActionReceiver.ACTION_STOP, 2))
                 .addAction(0, "Не будить 1 час", actionPi(ctx, AlarmActionReceiver.ACTION_MUTE, 3))
+                .build()
+        )
+    }
+
+    /** "Пора подбросить дрова" — loud notification or full alarm, depending on settings. */
+    fun refuel(ctx: Context, s: Settings, temp: Double, etaMinutes: Double?) {
+        val title = "🪵 Пора подбросить дрова: ${fmt(temp)}"
+        val text = if (etaMinutes == null || temp <= s.refuelTemp) {
+            "Котёл остыл до ${fmt(s.refuelTemp)}"
+        } else {
+            "Котёл остывает, до ${fmt(s.refuelTemp)} примерно ${etaMinutes.toInt()} мин"
+        }
+        if (s.refuelAlarm && System.currentTimeMillis() >= s.muteUntil) alarm(ctx, s, title, text)
+        else alert(ctx, ID_REFUEL, title, text)
+    }
+
+    fun report(ctx: Context, text: String) {
+        notify(
+            ctx, ID_REPORT,
+            NotificationCompat.Builder(ctx, CH_INFO)
+                .setSmallIcon(R.drawable.ic_thermo)
+                .setContentTitle("☀️ Котёл за сутки")
+                .setContentText(text.substringBefore('\n'))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setContentIntent(openApp(ctx))
                 .build()
         )
     }

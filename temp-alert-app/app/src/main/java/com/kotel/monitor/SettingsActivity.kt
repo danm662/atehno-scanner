@@ -56,6 +56,13 @@ class SettingsActivity : AppCompatActivity() {
     private val etRise by lazy { findViewById<EditText>(R.id.etRise) }
     private val etVisitWait by lazy { findViewById<EditText>(R.id.etVisitWait) }
     private val etVisitDelta by lazy { findViewById<EditText>(R.id.etVisitDelta) }
+    private val swVoice by lazy { findViewById<CompoundButton>(R.id.swVoice) }
+    private val swRefuel by lazy { findViewById<CompoundButton>(R.id.swRefuel) }
+    private val swRefuelAlarm by lazy { findViewById<CompoundButton>(R.id.swRefuelAlarm) }
+    private val etRefuelTemp by lazy { findViewById<EditText>(R.id.etRefuelTemp) }
+    private val etRefuelLead by lazy { findViewById<EditText>(R.id.etRefuelLead) }
+    private val swReport by lazy { findViewById<CompoundButton>(R.id.swReport) }
+    private val etReportHour by lazy { findViewById<EditText>(R.id.etReportHour) }
 
     private val pickRingtone = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
@@ -141,6 +148,13 @@ class SettingsActivity : AppCompatActivity() {
         etRise.setText(num(s.riseDelta))
         etVisitWait.setText(s.visitWaitMinutes.toString())
         etVisitDelta.setText(num(s.visitRiseDelta))
+        swVoice.isChecked = s.voiceEnabled
+        swRefuel.isChecked = s.refuelEnabled
+        swRefuelAlarm.isChecked = s.refuelAlarm
+        etRefuelTemp.setText(num(s.refuelTemp))
+        etRefuelLead.setText(s.refuelLeadMinutes.toString())
+        swReport.isChecked = s.reportEnabled
+        etReportHour.setText(s.reportHour.toString())
         renderRingtone()
     }
 
@@ -163,11 +177,15 @@ class SettingsActivity : AppCompatActivity() {
         val rise = etRise.dbl()
         val visitWait = etVisitWait.text.toString().trim().toIntOrNull()
         val visitDelta = etVisitDelta.dbl()
+        val refuelTemp = etRefuelTemp.dbl()
+        val refuelLead = etRefuelLead.text.toString().trim().toIntOrNull()
+        val reportHour = etReportHour.text.toString().trim().toIntOrNull()
         val repeat = etRepeat.text.toString().trim().toIntOrNull()
         val interval = etInterval.text.toString().trim().toIntOrNull()
         val scale = etScale.text.toString().trim().toIntOrNull()
         val cloudFail = etCloudFail.text.toString().trim().toIntOrNull()
         if (high == null || low == null || hyst == null || rise == null || visitWait == null || visitDelta == null ||
+            refuelTemp == null || refuelLead == null || reportHour == null ||
             repeat == null || interval == null ||
             scale == null || cloudFail == null
         ) {
@@ -200,6 +218,13 @@ class SettingsActivity : AppCompatActivity() {
         s.riseDelta = rise.coerceAtLeast(0.5)
         s.visitWaitMinutes = visitWait.coerceIn(5, 600)
         s.visitRiseDelta = visitDelta.coerceAtLeast(0.5)
+        s.voiceEnabled = swVoice.isChecked
+        s.refuelEnabled = swRefuel.isChecked
+        s.refuelAlarm = swRefuelAlarm.isChecked
+        s.refuelTemp = refuelTemp
+        s.refuelLeadMinutes = refuelLead.coerceIn(0, 300)
+        s.reportEnabled = swReport.isChecked
+        s.reportHour = reportHour.coerceIn(0, 23)
         return true
     }
 
