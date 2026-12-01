@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/root"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout style="@style/Row" android:layout_marginBottom="8dp">
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Назад"
+                android:src="@drawable/ic_back" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="Настройки"
+                android:textColor="#FFFFFF"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Thresholds -->
+        <TextView style="@style/Section" android:text="Когда уведомлять" />
+
+        <LinearLayout style="@style/Row">
+            <CheckBox
+                android:id="@+id/cbHigh"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Выше, °C" />
+            <EditText
+                android:id="@+id/etHigh"
+                style="@style/Number"
+                android:inputType="numberDecimal|numberSigned" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <CheckBox
+                android:id="@+id/cbLow"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Ниже, °C" />
+            <EditText
+                android:id="@+id/etLow"
+                style="@style/Number"
+                android:inputType="numberDecimal|numberSigned" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/cbOffline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Датчик пропал из сети" />
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Повторять тревогу каждые, мин (0 — один раз)" />
+            <EditText android:id="@+id/etRepeat" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Гистерезис, °C (чтобы не дёргало на границе)" />
+            <EditText android:id="@+id/etHyst" style="@style/Number" android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Опрос каждые, сек (мин. 15)" />
+            <EditText android:id="@+id/etInterval" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Тревога «нет интернета» после N ошибок подряд (0 — нет)" />
+            <EditText android:id="@+id/etCloudFail" style="@style/Number" android:inputType="number" />
+        </LinearLayout>
+
+        <!-- Alarm -->
+        <TextView style="@style/Section" android:text="Будильник" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swAlarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Будить как будильник (на весь экран, звук по кругу)" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swMaxVolume"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Громкость на максимум во время тревоги" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swVibrate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Вибрация" />
+
+        <LinearLayout style="@style/Row">
+            <TextView
+                android:id="@+id/tvRingtone"
+                style="@style/Label"
+                android:text="Мелодия: стандартный будильник" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRingtone"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Выбрать" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFullScreen"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Разрешить показ поверх блокировки" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTestAlarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="⏰ Проверить будильник" />
+
+        <!-- Rise -->
+        <TextView style="@style/Section" android:text="Ранняя тревога" />
+
+        <LinearLayout style="@style/Row">
+            <CheckBox
+                android:id="@+id/cbRise"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Быстрый рост: на °C за 10 минут" />
+            <EditText
+                android:id="@+id/etRise"
+                style="@style/Number"
+                android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:alpha="0.7"
+            android:text="Сработает раньше порога, если котёл начал резко греться."
+            android:textSize="13sp" />
+
+        <!-- Tuya -->
+        <TextView style="@style/Section" android:text="Подключение к облаку Tuya" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Регион (дата-центр проекта)" />
+        <Spinner
+            android:id="@+id/spRegion"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Access ID / Client ID">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etAccessId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:hint="Access Secret / Client Secret"
+            app:endIconMode="password_toggle">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etSecret"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textPassword" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Device ID (ID устройства «Котёл»)">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etDeviceId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <LinearLayout style="@style/Row">
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Field"
+                android:layout_width="0dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="2"
+                android:hint="Код датчика (пусто = авто)">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etCode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Field"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:hint="Scale">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etScale"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTest"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Проверить подключение" />
+
+        <TextView
+            android:id="@+id/tvTestResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:alpha="0.7"
+            android:text="@string/help"
+            android:textSize="13sp" />
+
+        <!-- Battery -->
+        <TextView style="@style/Section" android:text="Надёжность в фоне" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:alpha="0.7"
+            android:text="Чтобы Android не усыплял мониторинг, отключите для приложения оптимизацию батареи. На Xiaomi/Huawei/Samsung также разрешите автозапуск."
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBattery"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Отключить оптимизацию батареи" />
+
+    </LinearLayout>
+</ScrollView>

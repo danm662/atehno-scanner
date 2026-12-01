@@ -1,6 +1,6 @@
 package com.kotel.monitor
 
-enum class AlertKind { HIGH, LOW, OFFLINE }
+enum class AlertKind { HIGH, LOW, OFFLINE, RISING }
 
 data class AlertConfig(
     val highEnabled: Boolean,
@@ -12,6 +12,10 @@ data class AlertConfig(
     val hysteresis: Double = 1.0,
     /** Repeat an active alert every N minutes; 0 = alert once. */
     val repeatMinutes: Int = 10,
+    /** Alert when temperature rises by [riseDelta] °C or more within [riseWindowMinutes]. */
+    val riseEnabled: Boolean = false,
+    val riseDelta: Double = 5.0,
+    val riseWindowMinutes: Int = 10,
 )
 
 sealed class AlertEvent {
@@ -31,12 +35,21 @@ sealed class AlertEvent {
 class AlertLogic {
     private val activeSince = mutableMapOf<AlertKind, Long>()
     private val lastNotified = mutableMapOf<AlertKind, Long>()
+    private val samples = ArrayDeque<Pair<Long, Double>>()
+
+    /** Temperature change over the rise window (current minus lowest), or null if not enough data. */
+    var lastRise: Double? = null
+        private set
+
+    fun activeKinds(): Set<AlertKind> = activeSince.keys.toSet()
 
     fun isActive(kind: AlertKind) = kind in activeSince
 
     fun reset() {
         activeSince.clear()
         lastNotified.clear()
+        samples.clear()
+        lastRise = null
     }
 
     fun update(cfg: AlertConfig, temperature: Double?, online: Boolean, now: Long): List<AlertEvent> {
@@ -57,6 +70,18 @@ class AlertLogic {
                 AlertKind.LOW,
                 raise = cfg.lowEnabled && temperature <= cfg.low,
                 clear = !cfg.lowEnabled || temperature > cfg.low + cfg.hysteresis,
+                cfg, temperature, now, events,
+            )
+
+            val window = cfg.riseWindowMinutes.coerceAtLeast(1) * 60_000L
+            samples.addLast(now to temperature)
+            while (samples.isNotEmpty() && now - samples.first().first > window) samples.removeFirst()
+            val rise = if (samples.size >= 2) temperature - samples.minOf { it.second } else null
+            lastRise = rise
+            step(
+                AlertKind.RISING,
+                raise = cfg.riseEnabled && rise != null && rise >= cfg.riseDelta,
+                clear = !cfg.riseEnabled || rise == null || rise < cfg.riseDelta / 2,
                 cfg, temperature, now, events,
             )
         }

@@ -18,6 +18,7 @@ import java.util.Locale
 /** Foreground service that polls the Tuya cloud and raises notifications. */
 class MonitorService : Service() {
     private lateinit var settings: Settings
+    private lateinit var history: History
     private lateinit var thread: HandlerThread
     private lateinit var handler: Handler
     private var wakeLock: PowerManager.WakeLock? = null
@@ -36,6 +37,7 @@ class MonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        history = History(this)
         Notifications.createChannels(this)
         thread = HandlerThread("kotel-monitor").also { it.start() }
         handler = Handler(thread.looper)
@@ -85,8 +87,19 @@ class MonitorService : Service() {
                 Notifications.cloudRestored(this)
             }
 
+            settings.relayCode(snap)?.let { settings.lastRelay = if (snap.status[it] == true) 1 else 0 }
+            if (temp != null && snap.online) history.add(now, temp)
+
             logic.update(settings.alertConfig(), temp, snap.online, now)
                 .forEach { Notifications.showEvent(this, settings, it) }
+            settings.lastRise = logic.lastRise?.toFloat() ?: Float.NaN
+            val active = logic.activeKinds()
+            settings.activeAlerts = active.joinToString(",") { it.name }
+            // Everything is back to normal: silence the alarm.
+            if (active.isEmpty() && AlarmPlayer.isPlaying) {
+                android.os.Handler(mainLooper).post { AlarmPlayer.stop(this) }
+            }
+            KotelWidget.updateAll(this)
 
             val state = if (snap.online) Notifications.fmt(temp) else "не в сети (${Notifications.fmt(temp)})"
             Notifications.updateOngoing(this, "$state · $time")
@@ -100,6 +113,7 @@ class MonitorService : Service() {
                 Notifications.cloudFailure(this, msg)
             }
             Notifications.updateOngoing(this, "Ошибка: $msg · $time")
+            KotelWidget.updateAll(this)
         }
     }
 
@@ -108,6 +122,8 @@ class MonitorService : Service() {
         thread.quitSafely()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        settings.activeAlerts = ""
+        KotelWidget.updateAll(this)
         super.onDestroy()
     }
 

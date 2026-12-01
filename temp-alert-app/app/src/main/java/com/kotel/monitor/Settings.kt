@@ -54,6 +54,44 @@ class Settings(context: Context) {
         get() = p.getInt("cloudFailAlertAfter", 5)
         set(v) = p.edit().putInt("cloudFailAlertAfter", v).apply()
 
+    // Alarm ("будильник") options.
+    var alarmEnabled: Boolean
+        get() = p.getBoolean("alarmEnabled", true)
+        set(v) = p.edit().putBoolean("alarmEnabled", v).apply()
+    var alarmMaxVolume: Boolean
+        get() = p.getBoolean("alarmMaxVolume", true)
+        set(v) = p.edit().putBoolean("alarmMaxVolume", v).apply()
+    var alarmVibrate: Boolean
+        get() = p.getBoolean("alarmVibrate", true)
+        set(v) = p.edit().putBoolean("alarmVibrate", v).apply()
+    /** Ringtone URI; empty = system alarm sound. */
+    var alarmUri: String
+        get() = p.getString("alarmUri", "")!!
+        set(v) = p.edit().putString("alarmUri", v).apply()
+    /** No alarm sound until this time (ms). */
+    var muteUntil: Long
+        get() = p.getLong("muteUntil", 0)
+        set(v) = p.edit().putLong("muteUntil", v).apply()
+
+    var riseEnabled: Boolean
+        get() = p.getBoolean("riseEnabled", false)
+        set(v) = p.edit().putBoolean("riseEnabled", v).apply()
+    var riseDelta: Double
+        get() = p.getFloat("riseDelta", 5f).toDouble()
+        set(v) = p.edit().putFloat("riseDelta", v.toFloat()).apply()
+
+    /** Relay state from the last poll: 1 on, 0 off, -1 unknown. */
+    var lastRelay: Int
+        get() = p.getInt("lastRelay", -1)
+        set(v) = p.edit().putInt("lastRelay", v).apply()
+    var lastRise: Float
+        get() = p.getFloat("lastRise", Float.NaN)
+        set(v) = p.edit().putFloat("lastRise", v).apply()
+    /** Comma separated names of active alerts. */
+    var activeAlerts: String
+        get() = p.getString("activeAlerts", "")!!
+        set(v) = p.edit().putString("activeAlerts", v).apply()
+
     var monitoring: Boolean
         get() = p.getBoolean("monitoring", false)
         set(v) = p.edit().putBoolean("monitoring", v).apply()
@@ -75,7 +113,7 @@ class Settings(context: Context) {
     /** All monitoring-relevant settings, to detect changes. */
     fun signature() = listOf(
         endpoint, accessId, accessSecret, deviceId, tempCode, scale, highEnabled, high, lowEnabled, low,
-        offlineEnabled, hysteresis, repeatMinutes, intervalSeconds, cloudFailAlertAfter,
+        offlineEnabled, hysteresis, repeatMinutes, intervalSeconds, cloudFailAlertAfter, riseEnabled, riseDelta,
     ).joinToString("|")
 
     fun isConfigured() = accessId.isNotEmpty() && accessSecret.isNotEmpty() && deviceId.isNotEmpty()
@@ -85,7 +123,12 @@ class Settings(context: Context) {
         lowEnabled = lowEnabled, low = low,
         offlineEnabled = offlineEnabled,
         hysteresis = hysteresis, repeatMinutes = repeatMinutes,
+        riseEnabled = riseEnabled, riseDelta = riseDelta,
     )
+
+    /** Relay data point code, e.g. "switch_1". */
+    fun relayCode(snapshot: DeviceSnapshot): String? =
+        listOf("switch_1", "switch", "switch_on").firstOrNull { snapshot.status[it] is Boolean }
 
     fun client() = TuyaClient(endpoint, accessId, accessSecret)
 

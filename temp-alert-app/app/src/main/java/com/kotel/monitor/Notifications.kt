@@ -1,8 +1,10 @@
 package com.kotel.monitor
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -14,9 +16,11 @@ import java.util.Locale
 object Notifications {
     const val CH_STATUS = "status"
     const val CH_ALERT = "alert_v1"
+    const val CH_ALARM = "alarm_fullscreen_v1"
     const val CH_INFO = "info"
     const val ID_ONGOING = 1
     private const val ID_CLOUD = 200
+    private const val ID_ALARM = 300
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -28,7 +32,7 @@ object Notifications {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_ALERT, "Тревога по температуре", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Температура вне порогов или датчик не в сети"
+                description = "Температура вне порогов или датчик не в сети (режим без будильника)"
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
                 setBypassDnd(true)
@@ -44,6 +48,16 @@ object Notifications {
             }
         )
         nm.createNotificationChannel(
+            // Sound is played by AlarmPlayer, so the channel itself is silent.
+            NotificationChannel(CH_ALARM, "Будильник (на весь экран)", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Полноэкранная тревога, которая будит"
+                setSound(null, null)
+                enableVibration(false)
+                setBypassDnd(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+        )
+        nm.createNotificationChannel(
             NotificationChannel(CH_INFO, "Возврат в норму", NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
@@ -55,7 +69,7 @@ object Notifications {
 
     fun fmt(t: Double?): String = if (t == null) "—" else String.format(Locale.US, "%.1f °C", t)
 
-    fun ongoing(ctx: Context, text: String) = NotificationCompat.Builder(ctx, CH_STATUS)
+    fun ongoing(ctx: Context, text: String): Notification = NotificationCompat.Builder(ctx, CH_STATUS)
         .setSmallIcon(R.drawable.ic_thermo)
         .setContentTitle("Котёл: мониторинг")
         .setContentText(text)
@@ -68,27 +82,72 @@ object Notifications {
         notify(ctx, ID_ONGOING, ongoing(ctx, text))
     }
 
+    fun titleFor(kind: AlertKind, t: Double?, s: Settings): Pair<String, String> = when (kind) {
+        AlertKind.HIGH -> "🔥 Перегрев котла: ${fmt(t)}" to "Выше порога ${fmt(s.high)}"
+        AlertKind.LOW -> "❄️ Котёл остывает: ${fmt(t)}" to "Ниже порога ${fmt(s.low)}"
+        AlertKind.OFFLINE -> "⚠️ Датчик котла не в сети" to "Устройство пропало из сети Tuya"
+        AlertKind.RISING -> "📈 Температура быстро растёт: ${fmt(t)}" to
+            "Рост на ${fmt(s.riseDelta)} и больше за 10 минут"
+    }
+
     fun showEvent(ctx: Context, s: Settings, e: AlertEvent) {
         val id = 100 + e.kind.ordinal
         when (e) {
             is AlertEvent.Raised -> {
-                val (title, text) = when (e.kind) {
-                    AlertKind.HIGH -> "🔥 Котёл: перегрев ${fmt(e.temperature)}" to "Выше порога ${fmt(s.high)}"
-                    AlertKind.LOW -> "❄️ Котёл: температура упала ${fmt(e.temperature)}" to "Ниже порога ${fmt(s.low)}"
-                    AlertKind.OFFLINE -> "⚠️ Котёл: датчик не в сети" to "Устройство пропало из сети Tuya"
+                val (t, text) = titleFor(e.kind, e.temperature, s)
+                val title = if (e.repeat) "$t (повтор)" else t
+                val muted = System.currentTimeMillis() < s.muteUntil
+                if (s.alarmEnabled && !muted) {
+                    alarm(ctx, s, title, text)
+                } else {
+                    alert(ctx, id, title, if (muted) "$text · будильник приглушён" else text, silent = muted)
                 }
-                alert(ctx, id, if (e.repeat) "$title (повтор)" else title, text)
             }
             is AlertEvent.Cleared -> {
                 NotificationManagerCompat.from(ctx).cancel(id)
                 val text = when (e.kind) {
-                    AlertKind.HIGH, AlertKind.LOW -> "Температура в норме: ${fmt(e.temperature)}"
+                    AlertKind.HIGH, AlertKind.LOW, AlertKind.RISING -> "Температура в норме: ${fmt(e.temperature)}"
                     AlertKind.OFFLINE -> "Датчик снова в сети"
                 }
                 info(ctx, id + 50, "✅ Котёл", text)
             }
         }
     }
+
+    /** Full-screen alarm: rings until the user stops it. */
+    fun alarm(ctx: Context, s: Settings, title: String, text: String) {
+        AlarmPlayer.start(ctx, s)
+        val full = Intent(ctx, AlarmActivity::class.java)
+            .putExtra(AlarmActivity.EXTRA_TITLE, title)
+            .putExtra(AlarmActivity.EXTRA_TEXT, text)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        val fullPi = PendingIntent.getActivity(
+            ctx, 1, full, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        notify(
+            ctx, ID_ALARM,
+            NotificationCompat.Builder(ctx, CH_ALARM)
+                .setSmallIcon(R.drawable.ic_thermo)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setFullScreenIntent(fullPi, true)
+                .setContentIntent(fullPi)
+                .addAction(0, "Выключить", actionPi(ctx, AlarmActionReceiver.ACTION_STOP, 2))
+                .addAction(0, "Не будить 1 час", actionPi(ctx, AlarmActionReceiver.ACTION_MUTE, 3))
+                .build()
+        )
+    }
+
+    fun cancelAlarm(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_ALARM)
+
+    private fun actionPi(ctx: Context, action: String, code: Int) = PendingIntent.getBroadcast(
+        ctx, code, Intent(ctx, AlarmActionReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     fun cloudFailure(ctx: Context, error: String) =
         alert(ctx, ID_CLOUD, "⚠️ Нет связи с облаком Tuya", error)
@@ -98,10 +157,10 @@ object Notifications {
         info(ctx, ID_CLOUD + 50, "✅ Связь с облаком восстановлена", "Мониторинг продолжается")
     }
 
-    private fun alert(ctx: Context, id: Int, title: String, text: String) {
+    private fun alert(ctx: Context, id: Int, title: String, text: String, silent: Boolean = false) {
         notify(
             ctx, id,
-            NotificationCompat.Builder(ctx, CH_ALERT)
+            NotificationCompat.Builder(ctx, if (silent) CH_INFO else CH_ALERT)
                 .setSmallIcon(R.drawable.ic_thermo)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -126,11 +185,25 @@ object Notifications {
         )
     }
 
-    private fun notify(ctx: Context, id: Int, n: android.app.Notification) {
+    private fun notify(ctx: Context, id: Int, n: Notification) {
         try {
             NotificationManagerCompat.from(ctx).notify(id, n)
         } catch (_: SecurityException) {
             // Notification permission not granted.
         }
+    }
+}
+
+/** Handles "Выключить" / "Не будить 1 час" buttons on the alarm notification. */
+class AlarmActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_MUTE) Settings(context).muteUntil = System.currentTimeMillis() + 3600_000L
+        AlarmPlayer.stop(context)
+        context.sendBroadcast(Intent(AlarmActivity.ACTION_CLOSE).setPackage(context.packageName))
+    }
+
+    companion object {
+        const val ACTION_STOP = "com.kotel.monitor.ALARM_STOP"
+        const val ACTION_MUTE = "com.kotel.monitor.ALARM_MUTE"
     }
 }

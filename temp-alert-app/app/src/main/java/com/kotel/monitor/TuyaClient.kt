@@ -119,11 +119,21 @@ class TuyaClient(
         return t
     }
 
-    private fun request(method: String, pathWithQuery: String, withToken: Boolean = true): JSONObject {
+    /** Sends a command, e.g. code "switch_1" value true. */
+    fun sendCommand(deviceId: String, code: String, value: Any) {
+        val body = JSONObject().put(
+            "commands", JSONArray().put(JSONObject().put("code", code).put("value", value))
+        ).toString()
+        request("POST", "/v1.0/devices/${deviceId.trim()}/commands", body = body)
+    }
+
+    private fun request(
+        method: String, pathWithQuery: String, withToken: Boolean = true, body: String = "",
+    ): JSONObject {
         val accessToken = if (withToken) ensureToken() else ""
         val t = clock().toString()
         val nonce = UUID.randomUUID().toString().replace("-", "")
-        val sign = sign(accessId, accessSecret, accessToken, t, nonce, method, pathWithQuery, "")
+        val sign = sign(accessId, accessSecret, accessToken, t, nonce, method, pathWithQuery, body)
 
         val conn = URL(endpoint.trimEnd('/') + pathWithQuery).openConnection() as HttpURLConnection
         try {
@@ -136,6 +146,11 @@ class TuyaClient(
             conn.setRequestProperty("nonce", nonce)
             conn.setRequestProperty("sign_method", "HMAC-SHA256")
             if (withToken) conn.setRequestProperty("access_token", accessToken)
+            if (body.isNotEmpty()) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
             val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
             val json = try {
@@ -226,7 +241,7 @@ class TuyaClient(
         private fun describeError(code: Int, msg: String?): String = when (code) {
             1004 -> "Неверная подпись: проверьте Access Secret"
             1010, 1011 -> "Токен недействителен, повторю запрос"
-            1106 -> "Нет доступа к устройству: привяжите аккаунт Smart Life к облачному проекту"
+            1106 -> "Нет доступа к устройству: проверьте привязку аккаунта и права (Controllable) в проекте Tuya"
             2009 -> "Неверный Access ID"
             28841105 -> "Нет доступа к API: подпишитесь на сервис IoT Core в проекте Tuya"
             28841101 -> "Пробный период API закончился: продлите IoT Core в кабинете Tuya"

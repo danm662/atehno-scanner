@@ -47,4 +47,15 @@ class AlertLogicTest {
         assertEquals(1, l.update(once, 90.0, true, 0).size)
         assertTrue(l.update(once, 90.0, true, 120 * min).isEmpty())
     }
+
+    @Test fun fastRiseAlert() {
+        val c = cfg.copy(riseEnabled = true, riseDelta = 5.0, riseWindowMinutes = 10)
+        val l = AlertLogic()
+        assertTrue(l.update(c, 40.0, true, 0).isEmpty())
+        assertTrue(l.update(c, 43.0, true, 3 * min).isEmpty())
+        assertEquals(listOf(AlertEvent.Raised(AlertKind.RISING, 45.5, false)), l.update(c, 45.5, true, 6 * min))
+        // 40.0 sample drops out of the 10-minute window; rise vs 43.0 is 2.5 -> clears (< delta/2 = 2.5 is false), stays
+        assertTrue(l.update(c, 45.5, true, 12 * min).isEmpty())
+        assertEquals(listOf(AlertEvent.Cleared(AlertKind.RISING, 45.6)), l.update(c, 45.6, true, 20 * min))
+    }
 }
