@@ -96,6 +96,10 @@ class MonitorService : Service() {
             if (temp != null && snap.online) history.add(now, temp)
 
             logic.update(settings.alertConfig(), temp, snap.online, now).forEach {
+                // Right after "Я был у котла" a cold boiler and fast heating are expected: stay quiet.
+                if (VisitCheck.shouldSilence(it.kind, settings.lastVisitAt, now, settings.visitWaitMinutes)) {
+                    return@forEach
+                }
                 if (it is AlertEvent.Raised) {
                     logicAlarm = true
                     if (!it.repeat) journal.addEvent(now, it.kind)
@@ -159,7 +163,7 @@ class MonitorService : Service() {
 
     /** "Пора подбросить дрова": warn once per burn when the cooling forecast reaches the target soon. */
     private fun checkRefuel(now: Long, temp: Double) {
-        if (!settings.refuelEnabled) return
+        if (!settings.refuelEnabled || settings.inVisitGrace(now)) return
         val pts = history.load(now - 25 * 60_000L)
         val rate = Forecast.rate(pts.map { it.time }, pts.map { it.temp }, now)
         if (refuel.update(temp, rate, settings.refuelTemp, settings.refuelLeadMinutes)) {
@@ -180,7 +184,12 @@ class MonitorService : Service() {
         val since = now - 24 * 3600_000L
         val alerts = journal.events(since).groupingBy { it.kind }.eachCount()
         val text = Report.build(history.load(since).map { it.temp }, journal.visits(since).size, alerts)
-        Notifications.report(this, text)
+        val book = settings.fuel()
+        val burned = book.burns.filter { it.time >= since }
+        val fuelLine = if (burned.isEmpty()) "" else
+            "\nСожгли: ${FuelUi.num(burned.sumOf { it.units })} шт. на ${FuelUi.lei(book.burnedMoneySince(since))}" +
+                (book.daysLeft(now)?.let { " · топлива хватит ${FuelUi.days(it)}" } ?: "")
+        Notifications.report(this, text + fuelLine)
     }
 
     override fun onDestroy() {

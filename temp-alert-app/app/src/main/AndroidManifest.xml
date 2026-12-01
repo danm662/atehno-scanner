@@ -35,6 +35,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".FuelActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".JournalActivity"
             android:exported="false" />
 

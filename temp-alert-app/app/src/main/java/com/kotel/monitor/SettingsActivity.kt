@@ -63,6 +63,7 @@ class SettingsActivity : AppCompatActivity() {
     private val etRefuelLead by lazy { findViewById<EditText>(R.id.etRefuelLead) }
     private val swReport by lazy { findViewById<CompoundButton>(R.id.swReport) }
     private val etReportHour by lazy { findViewById<EditText>(R.id.etReportHour) }
+    private val etLowStock by lazy { findViewById<EditText>(R.id.etLowStock) }
 
     private val pickRingtone = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
@@ -155,6 +156,7 @@ class SettingsActivity : AppCompatActivity() {
         etRefuelLead.setText(s.refuelLeadMinutes.toString())
         swReport.isChecked = s.reportEnabled
         etReportHour.setText(s.reportHour.toString())
+        etLowStock.setText(num(s.lowStockUnits))
         renderRingtone()
     }
 
@@ -225,6 +227,7 @@ class SettingsActivity : AppCompatActivity() {
         s.refuelLeadMinutes = refuelLead.coerceIn(0, 300)
         s.reportEnabled = swReport.isChecked
         s.reportHour = reportHour.coerceIn(0, 23)
+        etLowStock.dbl()?.let { s.lowStockUnits = it.coerceAtLeast(0.0) }
         return true
     }
 

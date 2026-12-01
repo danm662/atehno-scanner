@@ -93,6 +93,10 @@ class MainActivity : AppCompatActivity() {
         }
         btnRelay.setOnClickListener { confirmRelay() }
         btnVisit.setOnClickListener { startVisit() }
+        findViewById<View>(R.id.btnBurn).setOnClickListener { FuelUi.burn(this, s) { render() } }
+        findViewById<View>(R.id.btnFuel).setOnClickListener {
+            startActivity(Intent(this, FuelActivity::class.java))
+        }
         findViewById<View>(R.id.btnJournal).setOnClickListener {
             startActivity(Intent(this, JournalActivity::class.java))
         }
@@ -176,6 +180,7 @@ class MainActivity : AppCompatActivity() {
         renderChart(day)
 
         renderVisit()
+        findViewById<TextView>(R.id.tvFuel).text = FuelUi.summary(s)
 
         tvRelay.text = when (s.lastRelay) {
             1 -> "Включено"
@@ -297,6 +302,9 @@ class MainActivity : AppCompatActivity() {
             ui.post {
                 visitBusy = false
                 btnVisit.isEnabled = true
+                // The user is at the boiler: silence a ringing cold/fast-rise alarm (not overheat / offline).
+                val critical = s.activeAlerts.contains(AlertKind.HIGH.name) || s.activeAlerts.contains(AlertKind.OFFLINE.name)
+                if (s.visitTime != 0L && AlarmPlayer.isPlaying && !critical) AlarmPlayer.stop(this)
                 // The check runs inside the monitoring service.
                 if (s.visitTime != 0L && !s.monitoring) MonitorService.start(this)
                 toast(result)

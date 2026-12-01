@@ -19,4 +19,14 @@ class VisitCheckTest {
         // Max since visit reached the target; current value no longer matters.
         assertEquals(VisitCheck.Result.ROSE, VisitCheck.evaluate(0, 35.0, 39.0, 70 * min, 60, 3.0))
     }
+
+    @Test fun graceSilencesColdStartAndFastRiseOnly() {
+        val visit = 1_000_000L
+        assertEquals(true, VisitCheck.shouldSilence(AlertKind.LOW, visit, visit + 30 * min, 60))
+        assertEquals(true, VisitCheck.shouldSilence(AlertKind.RISING, visit, visit + 59 * min, 60))
+        assertEquals(false, VisitCheck.shouldSilence(AlertKind.HIGH, visit, visit + 10 * min, 60))
+        assertEquals(false, VisitCheck.shouldSilence(AlertKind.OFFLINE, visit, visit + 10 * min, 60))
+        assertEquals(false, VisitCheck.shouldSilence(AlertKind.LOW, visit, visit + 61 * min, 60))
+        assertEquals(false, VisitCheck.shouldSilence(AlertKind.LOW, 0, 30 * min, 60))
+    }
 }

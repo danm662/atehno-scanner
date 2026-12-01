@@ -113,7 +113,15 @@ class Settings(context: Context) {
         get() = p.getFloat("visitRiseDelta", 3f).toDouble()
         set(v) = p.edit().putFloat("visitRiseDelta", v.toFloat()).apply()
 
+    /** When "Я был у котла" was last pressed (for the quiet period); 0 = none. */
+    var lastVisitAt: Long
+        get() = p.getLong("lastVisitAt", 0)
+        set(v) = p.edit().putLong("lastVisitAt", v).apply()
+
+    fun inVisitGrace(now: Long) = VisitCheck.inGrace(lastVisitAt, now, visitWaitMinutes)
+
     fun startVisit(now: Long, temp: Double) {
+        lastVisitAt = now
         visitTime = now
         visitTemp = temp.toFloat()
         visitMax = temp.toFloat()
@@ -121,6 +129,7 @@ class Settings(context: Context) {
     }
 
     fun cancelVisit() {
+        lastVisitAt = 0
         visitTime = 0
         visitResult = ""
     }
@@ -153,6 +162,17 @@ class Settings(context: Context) {
     var lastReportDay: String
         get() = p.getString("lastReportDay", "")!!
         set(v) = p.edit().putString("lastReportDay", v).apply()
+
+    // Fuel economy.
+    var fuelJson: String
+        get() = p.getString("fuelJson", "")!!
+        set(v) = p.edit().putString("fuelJson", v).apply()
+    var lowStockUnits: Double
+        get() = p.getFloat("lowStockUnits", 2f).toDouble()
+        set(v) = p.edit().putFloat("lowStockUnits", v.toFloat()).apply()
+
+    fun fuel(): FuelBook = FuelBook.fromJson(fuelJson)
+    fun saveFuel(book: FuelBook) { fuelJson = book.toJson() }
 
     var monitoring: Boolean
         get() = p.getBoolean("monitoring", false)

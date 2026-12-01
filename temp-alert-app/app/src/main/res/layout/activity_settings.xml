@@ -165,6 +165,11 @@
             android:layout_height="wrap_content"
             android:text="Будить будильником (иначе обычное уведомление)" />
 
+        <LinearLayout style="@style/Row">
+            <TextView style="@style/Label" android:text="Напомнить купить, когда осталось мешков" />
+            <EditText android:id="@+id/etLowStock" style="@style/Number" android:inputType="numberDecimal" />
+        </LinearLayout>
+
         <!-- Report -->
         <TextView style="@style/Section" android:text="Утренний отчёт" />
 

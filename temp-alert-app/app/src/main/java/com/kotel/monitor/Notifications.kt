@@ -23,6 +23,7 @@ object Notifications {
     private const val ID_ALARM = 300
     private const val ID_REFUEL = 400
     private const val ID_REPORT = 500
+    private const val ID_STOCK = 600
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -157,6 +158,12 @@ object Notifications {
         }
         if (s.refuelAlarm && System.currentTimeMillis() >= s.muteUntil) alarm(ctx, s, title, text)
         else alert(ctx, ID_REFUEL, title, text)
+    }
+
+    fun lowStock(ctx: Context, left: Double, unitName: String, daysLeft: Double?) {
+        val title = if (left <= 0) "⚠️ Топливо закончилось" else "🛒 Топливо заканчивается: осталось ${FuelUi.units(left, unitName)}"
+        val text = daysLeft?.let { "Хватит ${FuelUi.days(it)} — пора покупать" } ?: "Пора покупать"
+        alert(ctx, ID_STOCK, title, text)
     }
 
     fun report(ctx: Context, text: String) {
