@@ -222,6 +222,7 @@ class MainActivity : AppCompatActivity() {
                     append("Температура: ${Notifications.fmt(s.temperatureOf(snap))}")
                     append("  (код «$code», scale ${scale ?: s.scale})\n\nВсе данные устройства:\n")
                     snap.status.forEach { (k, v) -> append("  $k = $v\n") }
+                    c.shadowError?.let { append("\n(доп. данные недоступны: $it)\n") }
                     if (code.isEmpty()) append("\n⚠ Не нашёл температуру — впишите код вручную.")
                 }
             } catch (e: Exception) {

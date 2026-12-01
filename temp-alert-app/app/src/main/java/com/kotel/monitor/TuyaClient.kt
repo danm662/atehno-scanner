@@ -30,6 +30,10 @@ class TuyaClient(
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
     private var token: String? = null
+
+    /** Why the extended data point request failed, for diagnostics. */
+    var shadowError: String? = null
+        private set
     private var tokenExpiresAt: Long = 0
 
     fun getDevice(deviceId: String): DeviceSnapshot {
@@ -45,15 +49,45 @@ class TuyaClient(
         if (statusArr == null || statusArr.length() == 0) {
             statusArr = request("GET", "/v1.0/devices/$id/status").optJSONArray("result") ?: JSONArray()
         }
+        val status = LinkedHashMap(parseStatus(statusArr))
+        // Standard "status" only lists data points mapped to the Tuya standard instruction set.
+        // Many sensors (e.g. temperature relays) expose temperature only as a non-standard DP,
+        // which the shadow properties endpoint returns.
+        try {
+            val props = request("GET", "/v2.0/cloud/thing/$id/shadow/properties")
+                .optJSONObject("result")?.optJSONArray("properties")
+            if (props != null) {
+                for ((k, v) in parseStatus(props)) if (!status.containsKey(k) || status[k] == null || status[k] == "") status[k] = v
+            }
+            shadowError = null
+        } catch (e: TuyaException) {
+            // Endpoint not available for this project; use standard status only.
+            shadowError = e.message
+        }
         return DeviceSnapshot(
             name = result.optString("name", id),
             online = result.optBoolean("online", result.optBoolean("is_online", false)),
-            status = parseStatus(statusArr),
+            status = status,
         )
     }
 
     /** Returns the "scale" of a numeric status code from the device specification, or null. */
     fun getScale(deviceId: String, code: String): Int? {
+        try {
+            getScaleFromSpec(deviceId, code)?.let { return it }
+        } catch (_: TuyaException) {
+        }
+        return getScaleFromModel(deviceId, code)
+    }
+
+    /** Thing model (v2.0) covers non-standard data points too. */
+    private fun getScaleFromModel(deviceId: String, code: String): Int? {
+        val model = request("GET", "/v2.0/cloud/thing/${deviceId.trim()}/model").optJSONObject("result")
+            ?.optString("model")?.takeIf { it.isNotEmpty() } ?: return null
+        return scaleFromModelJson(model, code)
+    }
+
+    private fun getScaleFromSpec(deviceId: String, code: String): Int? {
         val spec = request("GET", "/v1.0/devices/${deviceId.trim()}/specifications").optJSONObject("result") ?: return null
         for (listName in listOf("status", "functions")) {
             val arr = spec.optJSONArray(listName) ?: continue
@@ -161,6 +195,23 @@ class TuyaClient(
                 map[o.optString("code")] = if (o.isNull("value")) null else o.get("value")
             }
             return map
+        }
+
+        fun scaleFromModelJson(model: String, code: String): Int? = try {
+            val services = JSONObject(model).optJSONArray("services") ?: JSONArray()
+            var found: Int? = null
+            for (i in 0 until services.length()) {
+                val props = services.optJSONObject(i)?.optJSONArray("properties") ?: continue
+                for (j in 0 until props.length()) {
+                    val p = props.optJSONObject(j) ?: continue
+                    if (p.optString("code") != code) continue
+                    val spec = p.optJSONObject("typeSpec") ?: continue
+                    if (spec.has("scale")) found = spec.getInt("scale")
+                }
+            }
+            found
+        } catch (_: Exception) {
+            null
         }
 
         /** Picks the most likely temperature data point code. */

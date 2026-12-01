@@ -25,4 +25,13 @@ class TuyaClientTest {
         assertEquals("va_temp", TuyaClient.guessTemperatureCode(mapOf("temp_set" to 5, "va_temp" to 210)))
         assertNull(TuyaClient.guessTemperatureCode(mapOf("switch" to true)))
     }
+
+    @Test fun scaleFromThingModel() {
+        val model = """{"services":[{"properties":[
+            {"code":"switch_1","typeSpec":{"type":"bool"}},
+            {"code":"temp_current","typeSpec":{"type":"value","scale":1,"min":-200,"max":1200}}]}]}"""
+        assertEquals(1, TuyaClient.scaleFromModelJson(model, "temp_current"))
+        assertNull(TuyaClient.scaleFromModelJson(model, "switch_1"))
+        assertNull(TuyaClient.scaleFromModelJson("not json", "x"))
+    }
 }
